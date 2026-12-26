@@ -244,6 +244,16 @@ const AudioEngine = (function () {
       if (!players[n]) continue;                       // 没加载过的曲子不用管，免得白白去下载
       retarget(n, muted ? 0 : (n === currentName ? baseVol(n) : 0), 0.35);
     }
+    // 取消静音：静音时 tick() 把音量淡到 0 后会把该路 pause（见 tick 里 f.to<=0.0001 就 pause），
+    // 光靠上面的 retarget 只会改一个「暂停中」元素的 volume，出不了声。
+    // 所以这里要再把当前曲 play() 起来，否则喇叭显示「开」却一直静音，
+    // 直到下一次换场景/换幕触发 syncBGM（同名且 paused 才 resume）才被救回来 —— 表现就是「时好时坏」。
+    if (!muted && unlocked && currentName) {
+      const p = players[currentName];
+      if (p && p.paused) {
+        try { const pr = p.play(); if (pr && typeof pr.then === 'function') pr.catch(function () {}); } catch (e) {}
+      }
+    }
   }
   function isMuted() { return muted; }
   function toggleMute() { setMuted(!muted); return muted; }
